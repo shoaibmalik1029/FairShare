@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#EEF4F8] text-[#172B4D] dark:bg-[#0B1320] dark:text-slate-100;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+@layer components {
+  /* Subtle frosted-glass backdrop matching SplitNest's light airy fintech feel */
+  .splitnest-canvas {
+    background-color: #EEF4F8;
+    background-image:
+      radial-gradient(at 15% 10%, rgba(21, 155, 120, 0.08) 0px, transparent 48%),
+      radial-gradient(at 88% 12%, rgba(82, 103, 131, 0.07) 0px, transparent 46%),
+      radial-gradient(at 80% 92%, rgba(8, 127, 117, 0.07) 0px, transparent 46%);
+  }
+
+  .dark .splitnest-canvas {
+    background-color: #0B1320;
+    background-image:
+      radial-gradient(at 15% 10%, rgba(8, 127, 117, 0.12) 0px, transparent 48%),
+      radial-gradient(at 85% 90%, rgba(21, 155, 120, 0.08) 0px, transparent 46%);
+  }
+
+  .glass-surface {
+    @apply bg-white/85 backdrop-blur-md border border-[#E2E8F0] dark:bg-slate-900/80 dark:border-slate-800;
+    box-shadow: 0 8px 24px -6px rgba(23, 43, 77, 0.06), 0 2px 6px -1px rgba(23, 43, 77, 0.04);
+  }
+
+  .glass-sidebar {
+    @apply bg-white/80 backdrop-blur-md border border-white/80 dark:bg-slate-900/85 dark:border-slate-800;
+    box-shadow: 0 8px 24px -6px rgba(23, 43, 77, 0.06), 0 2px 6px -1px rgba(23, 43, 77, 0.04);
+  }
+}

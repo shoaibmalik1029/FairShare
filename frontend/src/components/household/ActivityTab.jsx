@@ -85,12 +85,13 @@ export default function ActivityTab({ householdId }) {
       ) : (
         <>
           <ul className="divide-y divide-[#E2E8F0]/80 dark:divide-slate-800">
-            {logs.map((log) => {
+            {logs.map((log, idx) => {
               const { icon: Icon, cls } = getActionBadge(log.action);
               return (
                 <li
                   key={log._id}
-                  className="flex flex-col justify-between gap-2 py-3 text-sm sm:flex-row sm:items-center"
+                  style={{ '--stagger-i': Math.min(idx, 10) }}
+                  className="stagger-item flex flex-col justify-between gap-2 py-3 text-sm sm:flex-row sm:items-center"
                 >
                   <div className="flex items-center gap-3">
                     <div
@@ -105,6 +106,22 @@ export default function ActivityTab({ householdId }) {
                       <span className="text-[11px] text-[#64748B]">
                         {log.action}
                       </span>
+                      {log.changes?.before && log.changes?.after && (
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {Object.keys(log.changes.after).map((field) => (
+                            <span
+                              key={field}
+                              className="rounded-md bg-[#EEF4F8] px-2 py-0.5 text-[11px] text-[#526783] dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              {field}:{' '}
+                              <span className="line-through opacity-70">
+                                {String(log.changes.before[field])}
+                              </span>{' '}
+                              → <strong>{String(log.changes.after[field])}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <span className="shrink-0 pl-11 text-xs text-[#64748B] sm:pl-0">

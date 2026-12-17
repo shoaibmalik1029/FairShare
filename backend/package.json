@@ -1,7 +1,7 @@
 {
-  "name": "shared-household-budget-backend",
+  "name": "fairshare-backend",
   "version": "1.0.0",
-  "description": "Backend API and database layer for Shared Household Budget",
+  "description": "Backend API and database layer for Fairshare",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
@@ -22,13 +22,22 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^8.7.6",
     "express-validator": "^7.2.1",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.12.1",
-    "morgan": "^1.10.0"
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.7",
+    "pdfkit": "^0.21.0",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "jest": "^29.7.0",
-    "nodemon": "^3.1.9"
+    "nodemon": "^3.1.9",
+    "supertest": "^7.3.2"
   }
 }

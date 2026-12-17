@@ -37,6 +37,10 @@ const activityLogSchema = new mongoose.Schema(
       trim: true,
       maxlength: [500, 'Message cannot exceed 500 characters'],
     },
+    changes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,

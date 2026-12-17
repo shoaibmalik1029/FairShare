@@ -4,6 +4,8 @@ const {
   getDashboard,
   updateBudgets,
   exportExpensesCsv,
+  exportMonthlyPdf,
+  exportHouseholdJson,
   getActivityLog,
 } = require('../controllers/dashboardController');
 const { protect } = require('../middleware/auth');
@@ -31,6 +33,8 @@ router.put(
 );
 
 router.get('/export/csv', exportExpensesCsv);
+router.get('/export/pdf', exportMonthlyPdf);
+router.get('/export/json', exportHouseholdJson);
 
 router.get('/activity', getActivityLog);
 

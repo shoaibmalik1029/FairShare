@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const {
-  EXPENSE_CATEGORIES,
   MEMBER_ROLES,
   JOIN_REQUEST_STATUSES,
 } = require('../utils/constants');
@@ -58,8 +57,9 @@ const budgetSchema = new mongoose.Schema(
   {
     category: {
       type: String,
-      enum: EXPENSE_CATEGORIES,
       required: true,
+      trim: true,
+      maxlength: 50,
     },
     monthlyLimit: {
       type: Number,
@@ -69,6 +69,23 @@ const budgetSchema = new mongoose.Schema(
         validator: Number.isInteger,
         message: 'Monthly limit must be an integer (paisa)',
       },
+    },
+  },
+  { _id: false }
+);
+
+const customCategorySchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 50,
+    },
+    color: {
+      type: String,
+      trim: true,
+      default: '#087F75',
     },
   },
   { _id: false }
@@ -116,6 +133,10 @@ const householdSchema = new mongoose.Schema(
     },
     budgets: {
       type: [budgetSchema],
+      default: [],
+    },
+    customCategories: {
+      type: [customCategorySchema],
       default: [],
     },
   },

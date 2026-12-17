@@ -2,7 +2,7 @@ export default function Loader({ label = 'Loading...', fullScreen = false }) {
   return (
     <div
       className={`flex flex-col items-center justify-center gap-3 ${
-        fullScreen ? 'splitnest-canvas min-h-screen' : 'py-12'
+        fullScreen ? 'fairshare-canvas min-h-screen' : 'py-12'
       }`}
     >
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#087F75] border-t-transparent" />
@@ -13,7 +13,7 @@ export default function Loader({ label = 'Loading...', fullScreen = false }) {
 
 export function SkeletonCard({ lines = 3 }) {
   return (
-    <div className="glass-surface animate-pulse rounded-2xl p-5">
+    <div className="glass-surface skeleton-shimmer rounded-2xl p-5">
       <div className="mb-3 h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
       {Array.from({ length: lines }).map((_, idx) => (
         <div
@@ -23,4 +23,12 @@ export function SkeletonCard({ lines = 3 }) {
       ))}
     </div>
   );
+}
+
+/**
+ * Smoothly hands off from shimmer skeleton to animated loaded content.
+ */
+export function SkeletonHandoff({ loading, skeleton, children }) {
+  if (loading) return skeleton;
+  return <div className="handoff-enter">{children}</div>;
 }

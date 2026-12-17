@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Lock, PiggyBank, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lock, PiggyBank, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getErrorMessage } from '../../api/axios';
 import { CATEGORY_COLORS, EXPENSE_CATEGORIES } from '../../utils/constants';
@@ -19,6 +19,20 @@ export default function BudgetsTab({
   const [limits, setLimits] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [customCategories, setCustomCategories] = useState(
+    household.customCategories || []
+  );
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatColor, setNewCatColor] = useState('#087F75');
+  const [savingCats, setSavingCats] = useState(false);
+
+  const allCategories = useMemo(() => {
+    const names = [...EXPENSE_CATEGORIES];
+    for (const c of customCategories) {
+      if (c?.name && !names.includes(c.name)) names.push(c.name);
+    }
+    return names;
+  }, [customCategories]);
 
   // Always fetch latest household budgets + this month's category spend when opening Budgets
   const fetchBudgetData = useCallback(async () => {
@@ -30,8 +44,11 @@ export default function BudgetsTab({
         api.get(`/households/${household._id}/dashboard`),
       ]);
 
-      const latestBudgets = hhRes.data.data.household?.budgets || [];
+      const latestHh = hhRes.data.data.household;
+      const latestBudgets = latestHh?.budgets || [];
+      const latestCustomCats = latestHh?.customCategories || [];
       setFreshBudgets(latestBudgets);
+      setCustomCategories(latestCustomCats);
 
       const spentMap = {};
       (dashRes.data.data.spendByCategory || []).forEach((row) => {
@@ -39,8 +56,14 @@ export default function BudgetsTab({
       });
       setSpentByCategory(spentMap);
 
+      const mergedCats = [
+        ...EXPENSE_CATEGORIES,
+        ...latestCustomCats
+          .map((c) => c.name)
+          .filter((n) => !EXPENSE_CATEGORIES.includes(n)),
+      ];
       const inputMap = {};
-      EXPENSE_CATEGORIES.forEach((cat) => {
+      mergedCats.forEach((cat) => {
         const found = latestBudgets.find((b) => b.category === cat);
         inputMap[cat] = found ? paisaToRupees(found.monthlyLimit) : '0.00';
       });
@@ -57,7 +80,7 @@ export default function BudgetsTab({
   }, [fetchBudgetData]);
 
   const budgetRows = useMemo(() => {
-    return EXPENSE_CATEGORIES.map((category) => {
+    return allCategories.map((category) => {
       const found = freshBudgets.find((b) => b.category === category);
       const limit = found ? Number(found.monthlyLimit) || 0 : 0;
       const spent = spentByCategory[category] || 0;
@@ -66,7 +89,7 @@ export default function BudgetsTab({
       const remaining = limit - spent;
       return { category, limit, spent, percent, exceeded, remaining };
     });
-  }, [freshBudgets, spentByCategory]);
+  }, [allCategories, freshBudgets, spentByCategory]);
 
   const summary = useMemo(() => {
     const withLimits = budgetRows.filter((r) => r.limit > 0);
@@ -87,7 +110,7 @@ export default function BudgetsTab({
     if (!isAdmin) return;
     setSaving(true);
     try {
-      const budgets = EXPENSE_CATEGORIES.map((category) => ({
+      const budgets = allCategories.map((category) => ({
         category,
         monthlyLimit: Math.max(0, rupeesToPaisa(limits[category] || 0)),
       }));
@@ -100,6 +123,41 @@ export default function BudgetsTab({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveCustomCategories = async (nextList) => {
+    setSavingCats(true);
+    try {
+      const res = await api.put(`/households/${household._id}/categories`, {
+        customCategories: nextList,
+      });
+      setCustomCategories(res.data.data.customCategories || []);
+      toast.success('Custom categories updated');
+      await fetchBudgetData();
+      onHouseholdUpdated();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not update custom categories'));
+    } finally {
+      setSavingCats(false);
+    }
+  };
+
+  const handleAddCustomCategory = (e) => {
+    e.preventDefault();
+    const trimmed = newCatName.trim();
+    if (!trimmed) return;
+    if (allCategories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      toast.error('Category already exists');
+      return;
+    }
+    const next = [...customCategories, { name: trimmed, color: newCatColor }];
+    setNewCatName('');
+    handleSaveCustomCategories(next);
+  };
+
+  const handleRemoveCustomCategory = (name) => {
+    const next = customCategories.filter((c) => c.name !== name);
+    handleSaveCustomCategories(next);
   };
 
   if (loading) {
@@ -331,6 +389,70 @@ export default function BudgetsTab({
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Admin Custom Categories */}
+      {isAdmin && (
+        <Card className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-base font-semibold text-[#172B4D] dark:text-white">
+                <Tag className="h-4 w-4 text-[#087F75] dark:text-[#2BB896]" />
+                Custom Expense Categories
+              </h3>
+              <p className="text-xs text-[#64748B] dark:text-slate-400">
+                Add household-specific categories (e.g., Maid, Water Can, Parking).
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleAddCustomCategory} className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              placeholder="New category name..."
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              maxLength={50}
+              className="flex-1 min-w-[180px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#172B4D] focus:border-[#087F75] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+            <input
+              type="color"
+              value={newCatColor}
+              onChange={(e) => setNewCatColor(e.target.value)}
+              aria-label="Category color"
+              className="h-9 w-12 cursor-pointer rounded-lg border border-[#E2E8F0] bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+            />
+            <Button type="submit" size="sm" loading={savingCats}>
+              <Plus className="h-4 w-4" />
+              Add Category
+            </Button>
+          </form>
+
+          {customCategories.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {customCategories.map((c) => (
+                <span
+                  key={c.name}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#EEF4F8]/70 px-3 py-1 text-xs font-medium text-[#172B4D] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: c.color || '#087F75' }}
+                  />
+                  {c.name}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomCategory(c.name)}
+                    className="text-[#64748B] hover:text-[#D95D48]"
+                    aria-label={`Remove ${c.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </Card>
       )}
     </div>
   );

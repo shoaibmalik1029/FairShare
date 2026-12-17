@@ -1,15 +1,47 @@
 const express = require('express');
+const multer = require('multer');
 const { body } = require('express-validator');
 const {
   createExpense,
   getExpenses,
   updateExpense,
   deleteExpense,
+  restoreExpense,
+  uploadExpenseReceipt,
+  getExpenseReceipt,
+  deleteExpenseReceipt,
+  getExpenseComments,
+  addExpenseComment,
+  deleteExpenseComment,
+  disputeExpense,
+  resolveExpenseDispute,
 } = require('../controllers/expenseController');
 const { protect } = require('../middleware/auth');
 const { requireMember } = require('../middleware/householdAuth');
 const { handleValidation } = require('../middleware/validate');
-const { EXPENSE_CATEGORIES, SPLIT_TYPES } = require('../utils/constants');
+const AppError = require('../utils/appError');
+const { SPLIT_TYPES } = require('../utils/constants');
+
+const ALLOWED_RECEIPT_MIME = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!ALLOWED_RECEIPT_MIME.has(file.mimetype)) {
+      return cb(
+        new AppError('Only JPEG, PNG, WEBP, or GIF images are allowed.', 400)
+      );
+    }
+    return cb(null, true);
+  },
+});
 
 const router = express.Router({ mergeParams: true });
 
@@ -26,8 +58,9 @@ router.post(
       .isInt({ gt: 0 })
       .withMessage('Amount must be a positive integer in paisa'),
     body('category')
-      .isIn(EXPENSE_CATEGORIES)
-      .withMessage('Invalid expense category'),
+      .trim()
+      .isLength({ min: 1, max: 50 })
+      .withMessage('Category is required (max 50 chars)'),
     body('paidBy').isMongoId().withMessage('Valid paidBy userId is required'),
     body('splitType')
       .isIn(SPLIT_TYPES)
@@ -63,8 +96,9 @@ router.put(
       .withMessage('Amount must be a positive integer in paisa'),
     body('category')
       .optional()
-      .isIn(EXPENSE_CATEGORIES)
-      .withMessage('Invalid expense category'),
+      .trim()
+      .isLength({ min: 1, max: 50 })
+      .withMessage('Category cannot be empty or exceed 50 chars'),
     body('paidBy')
       .optional()
       .isMongoId()
@@ -81,5 +115,38 @@ router.put(
 );
 
 router.delete('/:expenseId', deleteExpense);
+router.patch('/:expenseId/restore', restoreExpense);
+
+router.post('/:expenseId/receipt', upload.single('receipt'), uploadExpenseReceipt);
+router.get('/:expenseId/receipt', getExpenseReceipt);
+router.delete('/:expenseId/receipt', deleteExpenseReceipt);
+
+router.get('/:expenseId/comments', getExpenseComments);
+router.post(
+  '/:expenseId/comments',
+  [
+    body('text')
+      .trim()
+      .isLength({ min: 1, max: 500 })
+      .withMessage('Comment text is required (max 500 chars)'),
+    handleValidation,
+  ],
+  addExpenseComment
+);
+router.delete('/:expenseId/comments/:commentId', deleteExpenseComment);
+
+router.patch(
+  '/:expenseId/dispute',
+  [
+    body('reason')
+      .optional()
+      .isString()
+      .isLength({ max: 300 })
+      .withMessage('Reason cannot exceed 300 characters'),
+    handleValidation,
+  ],
+  disputeExpense
+);
+router.patch('/:expenseId/resolve-dispute', resolveExpenseDispute);
 
 module.exports = router;

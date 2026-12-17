@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
-import { ArrowRight, CheckCircle2, HandCoins, Scale } from 'lucide-react';
+import { ArrowRight, BellRing, CheckCircle2, HandCoins, Scale } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getErrorMessage } from '../../api/axios';
 import { formatPaisa, formatSignedPaisa } from '../../utils/money';
+import { triggerConfetti } from '../../utils/confetti';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
@@ -13,6 +14,22 @@ export default function BalancesTab({ householdId, members, currentUserId }) {
   const [data, setData] = useState({ balances: [], simplifiedDebts: [] });
   const [loading, setLoading] = useState(true);
   const [settlePrefill, setSettlePrefill] = useState(null);
+  const [nudgingKey, setNudgingKey] = useState(null);
+
+  const handleNudge = async (debt, key) => {
+    setNudgingKey(key);
+    try {
+      await api.post(`/households/${householdId}/balances/nudge`, {
+        toUserId: debt.from.userId,
+        amount: debt.amount,
+      });
+      toast.success(`Payment reminder sent to ${debt.from.name}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not send reminder'));
+    } finally {
+      setNudgingKey(null);
+    }
+  };
 
   const fetchBalances = useCallback(async () => {
     setLoading(true);
@@ -140,20 +157,36 @@ export default function BalancesTab({ householdId, members, currentUserId }) {
                   </span>
                 </div>
 
-                <Button
-                  size="sm"
-                  className="rounded-full px-4"
-                  onClick={() =>
-                    setSettlePrefill({
-                      fromUser: debt.from.userId,
-                      toUser: debt.to.userId,
-                      amount: debt.amount,
-                    })
-                  }
-                >
-                  <HandCoins className="h-4 w-4" />
-                  Settle Up
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {String(debt.from.userId) !== String(currentUserId) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="rounded-full px-3.5"
+                      loading={nudgingKey === `${debt.from.userId}-${debt.to.userId}-${idx}`}
+                      onClick={() =>
+                        handleNudge(debt, `${debt.from.userId}-${debt.to.userId}-${idx}`)
+                      }
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      Nudge
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    className="rounded-full px-4"
+                    onClick={() =>
+                      setSettlePrefill({
+                        fromUser: debt.from.userId,
+                        toUser: debt.to.userId,
+                        amount: debt.amount,
+                      })
+                    }
+                  >
+                    <HandCoins className="h-4 w-4" />
+                    Settle Up
+                  </Button>
+                </div>
               </Card>
             ))}
           </div>
@@ -166,7 +199,14 @@ export default function BalancesTab({ householdId, members, currentUserId }) {
         householdId={householdId}
         members={members}
         prefill={settlePrefill}
-        onSaved={fetchBalances}
+        onSaved={async () => {
+          const res = await api.get(`/households/${householdId}/balances`);
+          const next = res.data.data || { balances: [], simplifiedDebts: [] };
+          setData(next);
+          if ((next.simplifiedDebts || []).length === 0) {
+            triggerConfetti();
+          }
+        }}
       />
     </div>
   );

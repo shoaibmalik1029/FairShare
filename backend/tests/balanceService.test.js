@@ -217,4 +217,49 @@ describe('Balance Engine & Split Calculations', () => {
     ]);
     expect(simplifiedDebts.reduce((s, t) => s + t.amount, 0)).toBe(6666);
   });
+
+  test('7. Pending and rejected settlements do not affect balances; confirmed ones do', () => {
+    const expenses = [
+      {
+        amount: 30000,
+        paidBy: 'u1',
+        splits: [
+          { userId: 'u1', share: 10000 },
+          { userId: 'u2', share: 10000 },
+          { userId: 'u3', share: 10000 },
+        ],
+      },
+    ];
+
+    const settlements = [
+      { fromUser: 'u2', toUser: 'u1', amount: 10000, status: 'pending' },
+      { fromUser: 'u3', toUser: 'u1', amount: 10000, status: 'rejected' },
+      { fromUser: 'u2', toUser: 'u1', amount: 4000, status: 'confirmed' },
+    ];
+
+    const { balances, simplifiedDebts } = computeBalances(
+      members,
+      expenses,
+      settlements
+    );
+
+    // Only u2 -> u1 (4000 confirmed) should reduce balances
+    expect(balances).toEqual([
+      { userId: 'u1', name: 'Ayesha', net: 16000 },
+      { userId: 'u2', name: 'Bilal', net: -6000 },
+      { userId: 'u3', name: 'Sara', net: -10000 },
+    ]);
+    expect(simplifiedDebts).toEqual([
+      {
+        from: { userId: 'u3', name: 'Sara' },
+        to: { userId: 'u1', name: 'Ayesha' },
+        amount: 10000,
+      },
+      {
+        from: { userId: 'u2', name: 'Bilal' },
+        to: { userId: 'u1', name: 'Ayesha' },
+        amount: 6000,
+      },
+    ]);
+  });
 });

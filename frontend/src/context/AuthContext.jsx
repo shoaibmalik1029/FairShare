@@ -16,16 +16,29 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
   const logout = useCallback(() => {
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (refreshToken && localStorage.getItem('token')) {
+      api.post('/auth/logout', { refreshToken }).catch(() => {});
+    }
     localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
     setToken(null);
     setUser(null);
   }, []);
 
-  const persistAuth = useCallback((nextUser, nextToken) => {
+  const persistAuth = useCallback((nextUser, nextToken, nextRefreshToken = null) => {
     localStorage.setItem('token', nextToken);
+    if (nextRefreshToken) {
+      localStorage.setItem('refreshToken', nextRefreshToken);
+    }
     localStorage.setItem('user', JSON.stringify(nextUser));
     setToken(nextToken);
+    setUser(nextUser);
+  }, []);
+
+  const updateUser = useCallback((nextUser) => {
+    localStorage.setItem('user', JSON.stringify(nextUser));
     setUser(nextUser);
   }, []);
 
@@ -62,15 +75,15 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
-    const { user: loggedUser, token: jwt } = res.data.data;
-    persistAuth(loggedUser, jwt);
+    const { user: loggedUser, token: jwt, refreshToken } = res.data.data;
+    persistAuth(loggedUser, jwt, refreshToken);
     return loggedUser;
   };
 
   const register = async (name, email, password) => {
     const res = await api.post('/auth/register', { name, email, password });
-    const { user: createdUser, token: jwt } = res.data.data;
-    persistAuth(createdUser, jwt);
+    const { user: createdUser, token: jwt, refreshToken } = res.data.data;
+    persistAuth(createdUser, jwt, refreshToken);
     return createdUser;
   };
 
@@ -84,6 +97,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}

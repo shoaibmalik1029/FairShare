@@ -1,4 +1,4 @@
-# Shared Household Budget
+# Fairshare — Shared Household Budget
 
 A full-stack web application that lets roommates manage shared expenses, dynamic balances, simplified debts, settlements, monthly category budgets, and expense history.
 
@@ -68,6 +68,9 @@ npm run dev
 cd backend
 npm test
 ```
+
+### 6. Uptime Ping (Render Free Tier)
+Point an UptimeRobot HTTP monitor (every 5 minutes) to `GET /api/health` on your deployed Render backend URL to keep the service awake and track `uptimeSeconds`.
 
 ---
 

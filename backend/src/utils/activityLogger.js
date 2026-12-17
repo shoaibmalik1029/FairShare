@@ -11,6 +11,7 @@ async function logActivity({
   refType,
   refId = null,
   message,
+  changes = null,
 }) {
   try {
     await ActivityLog.create({
@@ -20,6 +21,7 @@ async function logActivity({
       refType,
       refId,
       message,
+      changes,
     });
   } catch (error) {
     console.error('[ActivityLog] Failed to record activity:', error.message);

@@ -1,6 +1,6 @@
-# Shared Household Budget — Backend API
+# Fairshare — Backend API
 
-REST API for **Shared Household Budget** built with Node.js, Express, Mongoose, JWT authentication, and bcrypt.
+REST API for **Fairshare** built with Node.js, Express, Mongoose, JWT authentication, and bcrypt.
 
 ## Key Design Rules
 - **Integer Paisa:** All monetary amounts (`amount`, `share`, `monthlyLimit`, `net`) are stored and returned as integer paisa (`Rs. 1,200.00 = 120000`).

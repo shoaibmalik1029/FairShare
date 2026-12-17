@@ -3,6 +3,8 @@ const { body } = require('express-validator');
 const {
   createSettlement,
   getSettlements,
+  confirmSettlement,
+  rejectSettlement,
 } = require('../controllers/settlementController');
 const { protect } = require('../middleware/auth');
 const { requireMember } = require('../middleware/householdAuth');
@@ -32,5 +34,20 @@ router.post(
 );
 
 router.get('/', getSettlements);
+
+router.patch('/:settlementId/confirm', confirmSettlement);
+
+router.patch(
+  '/:settlementId/reject',
+  [
+    body('reason')
+      .optional()
+      .isString()
+      .isLength({ max: 300 })
+      .withMessage('Reason cannot exceed 300 characters'),
+    handleValidation,
+  ],
+  rejectSettlement
+);
 
 module.exports = router;

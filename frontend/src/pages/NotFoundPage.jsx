@@ -3,7 +3,7 @@ import Button from '../components/ui/Button';
 
 export default function NotFoundPage() {
   return (
-    <div className="splitnest-canvas flex min-h-screen flex-col items-center justify-center px-4 text-center">
+    <div className="fairshare-canvas flex min-h-screen flex-col items-center justify-center px-4 text-center">
       <div className="glass-surface max-w-md rounded-3xl p-8">
         <p className="text-6xl font-extrabold text-[#087F75] dark:text-[#2BB896]">
           404
@@ -15,7 +15,7 @@ export default function NotFoundPage() {
           The page you are looking for does not exist or may have been moved.
         </p>
         <Link to="/households" className="mt-6 inline-block">
-          <Button>Back to SplitNest</Button>
+          <Button>Back to Fairshare</Button>
         </Link>
       </div>
     </div>

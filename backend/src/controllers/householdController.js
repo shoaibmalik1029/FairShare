@@ -1,8 +1,10 @@
 const crypto = require('crypto');
-const { Household, Expense, Settlement, ActivityLog } = require('../models');
+const bcrypt = require('bcryptjs');
+const { Household, User, Expense, Settlement, ActivityLog } = require('../models');
 const AppError = require('../utils/appError');
 const { sendSuccess } = require('../utils/response');
 const { logActivity } = require('../utils/activityLogger');
+const { createNotification } = require('../utils/notificationHelper');
 
 const INVITE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -29,6 +31,7 @@ function formatMembers(members) {
     userId: m.userId?._id || m.userId,
     name: m.userId?.name || 'Unknown',
     email: m.userId?.email || '',
+    isGuest: Boolean(m.userId?.isGuest),
     role: m.role,
     joinedAt: m.joinedAt,
   }));
@@ -90,7 +93,7 @@ async function createHousehold(req, res, next) {
 async function getMyHouseholds(req, res, next) {
   try {
     const households = await Household.find({ 'members.userId': req.user._id })
-      .populate('members.userId', 'name email')
+      .populate('members.userId', 'name email isGuest')
       .sort({ createdAt: -1 });
 
     const formatted = households.map((h) => ({
@@ -109,7 +112,7 @@ async function getMyHouseholds(req, res, next) {
  */
 async function getHouseholdById(req, res, next) {
   try {
-    await req.household.populate('members.userId', 'name email');
+    await req.household.populate('members.userId', 'name email isGuest');
     const obj = req.household.toObject();
 
     return sendSuccess(res, 'Household details fetched', {
@@ -196,6 +199,16 @@ async function joinHousehold(req, res, next) {
       message: `${req.user.name} requested to join ${household.name}`,
     });
 
+    await createNotification({
+      userId: household.adminId,
+      householdId: household._id,
+      type: 'join_request',
+      title: 'New join request',
+      message: `${req.user.name} requested to join ${household.name}.`,
+      refType: 'JoinRequest',
+      refId: createdRequest._id,
+    });
+
     return sendSuccess(
       res,
       'Join request submitted for admin approval',
@@ -279,6 +292,20 @@ async function handleJoinRequest(req, res, next) {
       refType: 'JoinRequest',
       refId: updatedReq._id,
       message: `${req.user.name} ${status} ${targetName}'s join request`,
+    });
+
+    await createNotification({
+      userId: updatedReq.userId?._id || updatedReq.userId,
+      householdId: req.household._id,
+      type: status === 'approved' ? 'join_approved' : 'join_rejected',
+      title:
+        status === 'approved' ? 'Join request approved' : 'Join request rejected',
+      message:
+        status === 'approved'
+          ? `Your request to join ${req.household.name} was approved!`
+          : `Your request to join ${req.household.name} was rejected.`,
+      refType: 'JoinRequest',
+      refId: updatedReq._id,
     });
 
     return sendSuccess(res, `Join request ${status}`, {
@@ -419,6 +446,109 @@ async function deleteHousehold(req, res, next) {
   }
 }
 
+/**
+ * POST /api/households/:id/members/guest (admin only)
+ * Creates a placeholder guest User and adds them to the household.
+ */
+async function addGuestMember(req, res, next) {
+  try {
+    const { name } = req.body;
+    const hex = crypto.randomBytes(6).toString('hex');
+    const guestEmail = `guest-${hex}@guest.fairshare.local`;
+    const randomHash = await bcrypt.hash(crypto.randomBytes(16).toString('hex'), 10);
+
+    const guestUser = await User.create({
+      name: String(name).trim(),
+      email: guestEmail,
+      passwordHash: randomHash,
+      isGuest: true,
+    });
+
+    req.household.members.push({
+      userId: guestUser._id,
+      role: 'member',
+      joinedAt: new Date(),
+    });
+    await req.household.save();
+
+    await logActivity({
+      householdId: req.household._id,
+      userId: req.user._id,
+      action: 'GUEST_MEMBER_ADDED',
+      refType: 'Member',
+      refId: guestUser._id,
+      message: `${req.user.name} added guest roommate ${guestUser.name}`,
+    });
+
+    return sendSuccess(
+      res,
+      'Guest member added',
+      {
+        member: {
+          userId: guestUser._id,
+          name: guestUser.name,
+          email: guestUser.email,
+          isGuest: true,
+          role: 'member',
+        },
+      },
+      201
+    );
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * PUT /api/households/:id/categories (admin only)
+ * Updates custom categories for the household.
+ */
+async function updateCustomCategories(req, res, next) {
+  try {
+    const { customCategories } = req.body;
+    const seen = new Set();
+    const cleaned = [];
+
+    for (const item of customCategories || []) {
+      const name = String(item.name || '').trim();
+      if (!name || name.length > 50) {
+        return next(
+          new AppError('Category name must be between 1 and 50 characters.', 400)
+        );
+      }
+      const lower = name.toLowerCase();
+      if (seen.has(lower)) {
+        return next(new AppError(`Duplicate category: ${name}`, 400));
+      }
+      seen.add(lower);
+      cleaned.push({
+        name,
+        color: /^#[0-9A-Fa-f]{6}$/.test(String(item.color || ''))
+          ? item.color
+          : '#087F75',
+      });
+    }
+
+    req.household.customCategories = cleaned;
+    await req.household.save();
+
+    await logActivity({
+      householdId: req.household._id,
+      userId: req.user._id,
+      action: 'CUSTOM_CATEGORIES_UPDATED',
+      refType: 'Household',
+      refId: req.household._id,
+      message: `${req.user.name} updated custom expense categories`,
+    });
+
+    return sendSuccess(res, 'Custom categories updated', {
+      customCategories: req.household.customCategories,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   createHousehold,
   getMyHouseholds,
@@ -430,4 +560,6 @@ module.exports = {
   updateSettings,
   removeMember,
   deleteHousehold,
+  addGuestMember,
+  updateCustomCategories,
 };

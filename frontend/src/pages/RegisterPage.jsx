@@ -59,10 +59,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="splitnest-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12">
+    <div className="fairshare-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <button
         type="button"
-        onClick={toggleTheme}
+        onClick={(e) => toggleTheme(e)}
         aria-label="Toggle theme"
         className="fixed right-4 top-4 rounded-full border border-[#E2E8F0] bg-white/85 p-2.5 text-[#526783] shadow-glass-sm backdrop-blur-md hover:text-[#172B4D] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
       >
@@ -75,24 +75,14 @@ export default function RegisterPage() {
 
       <div className="glass-surface w-full max-w-md rounded-3xl p-8">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DDF4EE] text-[#087F75] dark:bg-[#087F75]/25 dark:text-[#2BB896]">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-6 w-6"
-            >
-              <path d="M3 10.5 12 3l9 7.5" />
-              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-              <path d="M9.5 21v-5.5a2.5 2.5 0 0 1 5 0V21" />
-            </svg>
-          </div>
+          <img
+            src="/logo.jpg"
+            alt="Fairshare"
+            className="h-14 w-14 shrink-0 rounded-2xl bg-white p-1 object-contain shadow-sm"
+          />
           <div>
             <h1 className="text-xl font-bold text-[#172B4D] dark:text-white">
-              Join SplitNest
+              Join Fairshare
             </h1>
             <p className="text-sm text-[#64748B] dark:text-slate-400">
               Start or join a shared household

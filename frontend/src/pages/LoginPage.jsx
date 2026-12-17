@@ -20,6 +20,12 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [shake, setShake] = useState(false);
+
+  const triggerShake = () => {
+    setShake(true);
+    setTimeout(() => setShake(false), 400);
+  };
 
   if (isAuthenticated) {
     return <Navigate to="/households" replace />;
@@ -40,7 +46,10 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setServerError('');
-    if (!validate()) return;
+    if (!validate()) {
+      triggerShake();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -55,6 +64,7 @@ export default function LoginPage() {
     } catch (err) {
       const msg = getErrorMessage(err, 'Login failed');
       setServerError(msg);
+      triggerShake();
       toast.error(msg);
     } finally {
       setSubmitting(false);
@@ -62,10 +72,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="splitnest-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12">
+    <div className="fairshare-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <button
         type="button"
-        onClick={toggleTheme}
+        onClick={(e) => toggleTheme(e)}
         aria-label="Toggle theme"
         className="fixed right-4 top-4 rounded-full border border-[#E2E8F0] bg-white/85 p-2.5 text-[#526783] shadow-glass-sm backdrop-blur-md hover:text-[#172B4D] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
       >
@@ -78,24 +88,14 @@ export default function LoginPage() {
 
       <div className="glass-surface w-full max-w-md rounded-3xl p-8">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DDF4EE] text-[#087F75] dark:bg-[#087F75]/25 dark:text-[#2BB896]">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-6 w-6"
-            >
-              <path d="M3 10.5 12 3l9 7.5" />
-              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-              <path d="M9.5 21v-5.5a2.5 2.5 0 0 1 5 0V21" />
-            </svg>
-          </div>
+          <img
+            src="/logo.jpg"
+            alt="Fairshare"
+            className="h-14 w-14 shrink-0 rounded-2xl bg-white p-1 object-contain shadow-sm"
+          />
           <div>
             <h1 className="text-xl font-bold text-[#172B4D] dark:text-white">
-              SplitNest
+              Fairshare
             </h1>
             <p className="text-sm text-[#64748B] dark:text-slate-400">
               Sign in to your household budget
@@ -109,7 +109,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className={`space-y-4 ${shake ? 'shake-error' : ''}`} noValidate>
           <Input
             label="Email"
             name="email"
@@ -138,6 +138,14 @@ export default function LoginPage() {
           >
             Sign In
           </Button>
+          <div className="text-right">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-medium text-[#087F75] hover:underline dark:text-[#2BB896]"
+            >
+              Forgot password?
+            </Link>
+          </div>
         </form>
 
         <p className="mt-6 text-center text-sm text-[#64748B] dark:text-slate-400">

@@ -1,5 +1,6 @@
 import Modal from './Modal';
 import Button from './Button';
+import HoldToConfirmButton from './HoldToConfirmButton';
 
 export default function ConfirmDialog({
   isOpen,
@@ -18,9 +19,15 @@ export default function ConfirmDialog({
         <Button variant="secondary" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
-        <Button variant={variant} onClick={onConfirm} loading={loading}>
-          {confirmText}
-        </Button>
+        {variant === 'danger' ? (
+          <HoldToConfirmButton onConfirm={onConfirm} loading={loading}>
+            Hold to {confirmText}
+          </HoldToConfirmButton>
+        ) : (
+          <Button variant={variant} onClick={onConfirm} loading={loading}>
+            {confirmText}
+          </Button>
+        )}
       </div>
     </Modal>
   );

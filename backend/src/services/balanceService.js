@@ -99,8 +99,12 @@ function computeBalances(members, expenses, settlements) {
     }
   }
 
-  // 2. Apply settlements: fromUser paid off debt (+amount), toUser received (+reduced credit -> -amount)
+  // 2. Apply confirmed settlements: fromUser paid off debt (+amount), toUser received (+reduced credit -> -amount)
   for (const settlement of settlements) {
+    if (settlement.status && settlement.status !== 'confirmed') {
+      continue;
+    }
+
     const fromId = String(
       settlement.fromUser && settlement.fromUser._id
         ? settlement.fromUser._id
@@ -142,8 +146,8 @@ async function getHouseholdBalances(householdId) {
   }
 
   const [expenses, settlements] = await Promise.all([
-    Expense.find({ householdId }).select('amount paidBy splits').lean(),
-    Settlement.find({ householdId }).select('fromUser toUser amount').lean(),
+    Expense.find({ householdId, deletedAt: null }).select('amount paidBy splits').lean(),
+    Settlement.find({ householdId }).select('fromUser toUser amount status').lean(),
   ]);
 
   return computeBalances(household.members, expenses, settlements);

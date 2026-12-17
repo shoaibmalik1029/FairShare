@@ -14,6 +14,7 @@ import api, { getErrorMessage } from '../../api/axios';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
+import SquishToggle from '../ui/SquishToggle';
 
 export default function MembersTab({
   household,
@@ -30,6 +31,29 @@ export default function MembersTab({
   const [savingName, setSavingName] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null);
   const [removing, setRemoving] = useState(false);
+  const [guestName, setGuestName] = useState('');
+  const [addingGuest, setAddingGuest] = useState(false);
+
+  const handleAddGuest = async (e) => {
+    e.preventDefault();
+    if (guestName.trim().length < 2) {
+      toast.error('Guest name must be at least 2 characters');
+      return;
+    }
+    setAddingGuest(true);
+    try {
+      await api.post(`/households/${household._id}/members/guest`, {
+        name: guestName.trim(),
+      });
+      toast.success('Guest roommate added');
+      setGuestName('');
+      onHouseholdUpdated();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not add guest member'));
+    } finally {
+      setAddingGuest(false);
+    }
+  };
 
   useEffect(() => {
     setHouseholdName(household.name || '');
@@ -185,16 +209,15 @@ export default function MembersTab({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#EEF4F8]/60 px-4 py-2.5 text-sm text-[#172B4D] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-              <input
-                type="checkbox"
+            <div className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#EEF4F8]/60 px-4 py-2.5 text-sm text-[#172B4D] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+              <SquishToggle
                 checked={Boolean(household.autoApprove)}
                 disabled={togglingAuto}
                 onChange={handleToggleAutoApprove}
-                className="h-4 w-4 rounded border-slate-300 text-[#087F75] focus:ring-[#087F75]"
+                ariaLabel="Auto-approve join requests"
               />
               <span>Auto-approve join requests</span>
-            </label>
+            </div>
           </div>
 
           <form
@@ -282,10 +305,27 @@ export default function MembersTab({
 
       {/* Member List */}
       <Card className="space-y-3">
-        <h3 className="flex items-center gap-2 text-base font-semibold text-[#172B4D] dark:text-white">
-          <Users className="h-4 w-4 text-[#087F75] dark:text-[#2BB896]" />
-          Members ({household.members?.length || 0})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-[#172B4D] dark:text-white">
+            <Users className="h-4 w-4 text-[#087F75] dark:text-[#2BB896]" />
+            Members ({household.members?.length || 0})
+          </h3>
+          {isAdmin && (
+            <form onSubmit={handleAddGuest} className="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="Add guest roommate..."
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+                className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs text-[#172B4D] focus:border-[#087F75] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              <Button size="sm" type="submit" loading={addingGuest}>
+                <UserPlus className="h-3.5 w-3.5" />
+                Add Guest
+              </Button>
+            </form>
+          )}
+        </div>
         <ul className="divide-y divide-[#E2E8F0]/80 dark:divide-slate-800">
           {(household.members || []).map((m) => {
             const isSelf = String(m.userId) === String(currentUserId);
@@ -313,6 +353,11 @@ export default function MembersTab({
                         {m.role === 'admin' && <Shield className="h-3 w-3" />}
                         {m.role}
                       </span>
+                      {m.isGuest && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                          Guest
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-[#64748B]">{m.email}</p>
                   </div>

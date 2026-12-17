@@ -27,6 +27,35 @@ const ACTIVITY_REF_TYPES = [
   'Budget',
   'Member',
   'JoinRequest',
+  'RecurringExpense',
+  'Chore',
+  'ShoppingItem',
+  'Comment',
+];
+
+const SETTLEMENT_STATUSES = ['pending', 'confirmed', 'rejected'];
+
+const DISPUTE_STATUSES = ['none', 'disputed', 'resolved'];
+
+const SUPPORTED_CURRENCIES = ['PKR', 'USD', 'SAR', 'EUR', 'GBP', 'AED'];
+
+const RECURRING_FREQUENCIES = ['daily', 'weekly', 'monthly'];
+
+const NOTIFICATION_TYPES = [
+  'expense_added',
+  'budget_exceeded',
+  'settlement_pending',
+  'settlement_confirmed',
+  'settlement_rejected',
+  'join_request',
+  'join_approved',
+  'join_rejected',
+  'recurring_created',
+  'payment_reminder',
+  'expense_disputed',
+  'expense_dispute_resolved',
+  'expense_comment',
+  'chore_assigned',
 ];
 
 module.exports = {
@@ -35,4 +64,9 @@ module.exports = {
   MEMBER_ROLES,
   JOIN_REQUEST_STATUSES,
   ACTIVITY_REF_TYPES,
+  SETTLEMENT_STATUSES,
+  DISPUTE_STATUSES,
+  SUPPORTED_CURRENCIES,
+  RECURRING_FREQUENCIES,
+  NOTIFICATION_TYPES,
 };

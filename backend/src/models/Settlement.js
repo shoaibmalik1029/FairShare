@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { SETTLEMENT_STATUSES } = require('../utils/constants');
 
 /**
  * Settlement model: records a payment made from one roommate to another
@@ -40,6 +41,30 @@ const settlementSchema = new mongoose.Schema(
       type: Date,
       required: true,
       default: Date.now,
+    },
+    status: {
+      type: String,
+      enum: SETTLEMENT_STATUSES,
+      default: 'confirmed',
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    confirmedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedReason: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Rejection reason cannot exceed 300 characters'],
+      default: '',
     },
   },
   {

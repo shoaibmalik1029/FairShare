@@ -11,6 +11,8 @@ const {
   updateSettings,
   removeMember,
   deleteHousehold,
+  addGuestMember,
+  updateCustomCategories,
 } = require('../controllers/householdController');
 const { protect } = require('../middleware/auth');
 const { requireMember, requireAdmin } = require('../middleware/householdAuth');
@@ -105,5 +107,32 @@ router.delete(
 );
 
 router.delete('/:id', requireMember, requireAdmin, deleteHousehold);
+
+router.post(
+  '/:id/members/guest',
+  requireMember,
+  requireAdmin,
+  [
+    body('name')
+      .trim()
+      .isLength({ min: 2, max: 100 })
+      .withMessage('Guest name must be between 2 and 100 characters'),
+    handleValidation,
+  ],
+  addGuestMember
+);
+
+router.put(
+  '/:id/categories',
+  requireMember,
+  requireAdmin,
+  [
+    body('customCategories')
+      .isArray()
+      .withMessage('customCategories must be an array'),
+    handleValidation,
+  ],
+  updateCustomCategories
+);
 
 module.exports = router;

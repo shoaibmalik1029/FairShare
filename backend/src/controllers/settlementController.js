@@ -1,11 +1,17 @@
-const { Settlement, User } = require('../models');
+const mongoose = require('mongoose');
+const { Settlement } = require('../models');
 const AppError = require('../utils/appError');
 const { sendSuccess } = require('../utils/response');
 const { formatPaisa } = require('../utils/money');
 const { logActivity } = require('../utils/activityLogger');
+const { createNotification } = require('../utils/notificationHelper');
+const { emitHouseholdUpdate } = require('../services/socketService');
 
 /**
  * POST /api/households/:id/settlements
+ * If the receiver (`toUser`) logs it themselves, it's immediately confirmed.
+ * Otherwise (`fromUser` or another member logs it), it starts as `pending`
+ * until the receiver or admin confirms it.
  */
 async function createSettlement(req, res, next) {
   try {
@@ -24,6 +30,9 @@ async function createSettlement(req, res, next) {
       );
     }
 
+    const isReceiverLogging = String(toUser) === String(req.user._id);
+    const status = isReceiverLogging ? 'confirmed' : 'pending';
+
     const settlement = await Settlement.create({
       householdId: req.household._id,
       fromUser,
@@ -31,6 +40,9 @@ async function createSettlement(req, res, next) {
       amount: Number(amount),
       note: note ? String(note).trim() : '',
       date: date ? new Date(date) : new Date(),
+      status,
+      createdBy: req.user._id,
+      confirmedAt: isReceiverLogging ? new Date() : null,
     });
 
     await settlement.populate([
@@ -44,15 +56,39 @@ async function createSettlement(req, res, next) {
     await logActivity({
       householdId: req.household._id,
       userId: req.user._id,
-      action: 'SETTLEMENT_RECORDED',
+      action: isReceiverLogging ? 'SETTLEMENT_CONFIRMED' : 'SETTLEMENT_RECORDED',
       refType: 'Settlement',
       refId: settlement._id,
-      message: `${fromName} paid ${toName} ${formatPaisa(settlement.amount)}`,
+      message: isReceiverLogging
+        ? `${fromName} paid ${toName} ${formatPaisa(settlement.amount)} (confirmed)`
+        : `${fromName} marked a payment of ${formatPaisa(
+            settlement.amount
+          )} to ${toName} (pending confirmation)`,
+    });
+
+    if (!isReceiverLogging) {
+      await createNotification({
+        userId: toUser,
+        householdId: req.household._id,
+        type: 'settlement_pending',
+        title: 'Settlement awaiting confirmation',
+        message: `${fromName} marked a payment of ${formatPaisa(
+          settlement.amount
+        )} to you in ${req.household.name}. Please confirm once received.`,
+        refType: 'Settlement',
+        refId: settlement._id,
+      });
+    }
+
+    emitHouseholdUpdate(req.household._id, 'settlement:updated', {
+      settlementId: settlement._id,
     });
 
     return sendSuccess(
       res,
-      'Settlement recorded successfully',
+      isReceiverLogging
+        ? 'Settlement recorded and confirmed'
+        : 'Settlement recorded — awaiting receiver confirmation',
       { settlement },
       201
     );
@@ -79,4 +115,172 @@ async function getSettlements(req, res, next) {
   }
 }
 
-module.exports = { createSettlement, getSettlements };
+/**
+ * PATCH /api/households/:id/settlements/:settlementId/confirm
+ * Receiver (`toUser`) or household admin confirms a pending settlement.
+ */
+async function confirmSettlement(req, res, next) {
+  try {
+    const { settlementId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(settlementId)) {
+      return next(new AppError('Invalid settlement ID format.', 400));
+    }
+
+    const settlement = await Settlement.findOne({
+      _id: settlementId,
+      householdId: req.household._id,
+    });
+    if (!settlement) {
+      return next(new AppError('Settlement not found.', 404));
+    }
+
+    const isReceiver = String(settlement.toUser) === String(req.user._id);
+    if (!isReceiver && req.memberRole !== 'admin') {
+      return next(
+        new AppError('Only the receiver or an admin can confirm this settlement.', 403)
+      );
+    }
+
+    if (settlement.status !== 'pending') {
+      return next(
+        new AppError(`Settlement is already ${settlement.status}.`, 400)
+      );
+    }
+
+    settlement.status = 'confirmed';
+    settlement.confirmedAt = new Date();
+    await settlement.save();
+
+    await settlement.populate([
+      { path: 'fromUser', select: 'name email' },
+      { path: 'toUser', select: 'name email' },
+    ]);
+
+    const fromName = settlement.fromUser?.name || 'Member';
+    const toName = settlement.toUser?.name || 'Member';
+
+    await logActivity({
+      householdId: req.household._id,
+      userId: req.user._id,
+      action: 'SETTLEMENT_CONFIRMED',
+      refType: 'Settlement',
+      refId: settlement._id,
+      message: `${req.user.name} confirmed settlement: ${fromName} paid ${toName} ${formatPaisa(
+        settlement.amount
+      )}`,
+    });
+
+    if (String(settlement.fromUser._id || settlement.fromUser) !== String(req.user._id)) {
+      await createNotification({
+        userId: settlement.fromUser._id || settlement.fromUser,
+        householdId: req.household._id,
+        type: 'settlement_confirmed',
+        title: 'Settlement confirmed',
+        message: `${toName} confirmed your payment of ${formatPaisa(
+          settlement.amount
+        )} in ${req.household.name}.`,
+        refType: 'Settlement',
+        refId: settlement._id,
+      });
+    }
+
+    emitHouseholdUpdate(req.household._id, 'settlement:updated', {
+      settlementId: settlement._id,
+    });
+
+    return sendSuccess(res, 'Settlement confirmed', { settlement });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * PATCH /api/households/:id/settlements/:settlementId/reject
+ * Receiver (`toUser`) or household admin rejects a pending settlement.
+ */
+async function rejectSettlement(req, res, next) {
+  try {
+    const { settlementId } = req.params;
+    const { reason } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(settlementId)) {
+      return next(new AppError('Invalid settlement ID format.', 400));
+    }
+
+    const settlement = await Settlement.findOne({
+      _id: settlementId,
+      householdId: req.household._id,
+    });
+    if (!settlement) {
+      return next(new AppError('Settlement not found.', 404));
+    }
+
+    const isReceiver = String(settlement.toUser) === String(req.user._id);
+    if (!isReceiver && req.memberRole !== 'admin') {
+      return next(
+        new AppError('Only the receiver or an admin can reject this settlement.', 403)
+      );
+    }
+
+    if (settlement.status !== 'pending') {
+      return next(
+        new AppError(`Settlement is already ${settlement.status}.`, 400)
+      );
+    }
+
+    settlement.status = 'rejected';
+    settlement.rejectedAt = new Date();
+    settlement.rejectedReason = reason ? String(reason).trim() : '';
+    await settlement.save();
+
+    await settlement.populate([
+      { path: 'fromUser', select: 'name email' },
+      { path: 'toUser', select: 'name email' },
+    ]);
+
+    const fromName = settlement.fromUser?.name || 'Member';
+    const toName = settlement.toUser?.name || 'Member';
+
+    await logActivity({
+      householdId: req.household._id,
+      userId: req.user._id,
+      action: 'SETTLEMENT_REJECTED',
+      refType: 'Settlement',
+      refId: settlement._id,
+      message: `${req.user.name} rejected settlement of ${formatPaisa(
+        settlement.amount
+      )} (${fromName} → ${toName})`,
+    });
+
+    if (String(settlement.fromUser._id || settlement.fromUser) !== String(req.user._id)) {
+      await createNotification({
+        userId: settlement.fromUser._id || settlement.fromUser,
+        householdId: req.household._id,
+        type: 'settlement_rejected',
+        title: 'Settlement rejected',
+        message: `${toName} rejected your payment of ${formatPaisa(
+          settlement.amount
+        )} in ${req.household.name}${
+          settlement.rejectedReason ? `: ${settlement.rejectedReason}` : '.'
+        }`,
+        refType: 'Settlement',
+        refId: settlement._id,
+      });
+    }
+
+    emitHouseholdUpdate(req.household._id, 'settlement:updated', {
+      settlementId: settlement._id,
+    });
+
+    return sendSuccess(res, 'Settlement rejected', { settlement });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = {
+  createSettlement,
+  getSettlements,
+  confirmSettlement,
+  rejectSettlement,
+};

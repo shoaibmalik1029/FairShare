@@ -43,6 +43,7 @@ import Card from '../ui/Card';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import { SkeletonCard } from '../ui/Loader';
+import OdometerNumber from '../ui/OdometerNumber';
 import SettlementModal from './SettlementModal';
 
 function formatActivityTime(isoDate) {
@@ -244,6 +245,7 @@ export default function DashboardTab({ household, currentUserId }) {
   };
 
   const recentItems = (data?.recentActivity || []).slice(0, 4);
+  const insights = data?.insights || {};
 
   return (
     <div className="space-y-5">
@@ -268,7 +270,7 @@ export default function DashboardTab({ household, currentUserId }) {
                     : 'text-[#172B4D] dark:text-white'
                 }`}
               >
-                {formatSignedPaisa(net)}
+                <OdometerNumber value={net} formatter={formatSignedPaisa} />
               </span>
               {net >= 0 ? (
                 <TrendingUp className="h-4 w-4 shrink-0 text-[#159B78]" />
@@ -289,7 +291,7 @@ export default function DashboardTab({ household, currentUserId }) {
               Spent This Month
             </p>
             <p className="mt-0.5 truncate text-lg font-bold text-[#172B4D] dark:text-white sm:text-xl">
-              {formatPaisa(totalSpendThisMonth)}
+              <OdometerNumber value={totalSpendThisMonth} formatter={formatPaisa} />
             </p>
           </div>
         </div>
@@ -361,6 +363,51 @@ export default function DashboardTab({ household, currentUserId }) {
           </div>
         </div>
       )}
+
+      {/* Spending Insights Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card spotlight className="p-3.5">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Month-over-Month
+          </p>
+          <p className="mt-1 text-base font-bold text-[#172B4D] dark:text-white">
+            {insights.momChangePercent === null ||
+            insights.momChangePercent === undefined
+              ? 'First active month'
+              : `${insights.momChangePercent > 0 ? '+' : ''}${
+                  insights.momChangePercent
+                }% vs last month`}
+          </p>
+        </Card>
+        <Card spotlight className="p-3.5">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Top Spender This Month
+          </p>
+          <p className="mt-1 truncate text-base font-bold text-[#172B4D] dark:text-white">
+            {insights.topSpender
+              ? `${insights.topSpender.name} (${formatPaisa(
+                  insights.topSpender.total
+                )})`
+              : 'No expenses yet'}
+          </p>
+        </Card>
+        <Card spotlight className="p-3.5">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Daily Average
+          </p>
+          <p className="mt-1 text-base font-bold tabular-nums text-[#172B4D] dark:text-white">
+            <OdometerNumber value={insights.dailyAverage || 0} formatter={formatPaisa} /> / day
+          </p>
+        </Card>
+        <Card spotlight className="p-3.5">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            End-of-Month Forecast
+          </p>
+          <p className="mt-1 text-base font-bold tabular-nums text-[#087F75] dark:text-[#2BB896]">
+            <OdometerNumber value={insights.projectedMonthEnd || 0} formatter={formatPaisa} />
+          </p>
+        </Card>
+      </div>
 
       {/* Row 2: Spending by Category + 6-Month Spend Trend */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -465,7 +512,7 @@ export default function DashboardTab({ household, currentUserId }) {
                 margin={{ top: 24, right: 8, left: -12, bottom: 0 }}
               >
                 <defs>
-                  <linearGradient id="splitnestBar" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id="fairshareBar" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#42CFA8" />
                     <stop offset="100%" stopColor="#179B7A" />
                   </linearGradient>
@@ -493,7 +540,7 @@ export default function DashboardTab({ household, currentUserId }) {
                 <Tooltip content={<BarTooltip />} cursor={{ fill: 'rgba(8, 127, 117, 0.06)' }} />
                 <Bar
                   dataKey="totalRupees"
-                  fill="url(#splitnestBar)"
+                  fill="url(#fairshareBar)"
                   radius={[8, 8, 0, 0]}
                   maxBarSize={42}
                 >

@@ -1,5 +1,9 @@
 const mongoose = require('mongoose');
-const { EXPENSE_CATEGORIES, SPLIT_TYPES } = require('../utils/constants');
+const {
+  SPLIT_TYPES,
+  DISPUTE_STATUSES,
+  SUPPORTED_CURRENCIES,
+} = require('../utils/constants');
 
 /**
  * Sub-schema for each roommate's share of an expense (stored in integer paisa).
@@ -52,8 +56,9 @@ const expenseSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: EXPENSE_CATEGORIES,
       required: [true, 'Category is required'],
+      trim: true,
+      maxlength: [50, 'Category cannot exceed 50 characters'],
     },
     paidBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -84,6 +89,71 @@ const expenseSchema = new mongoose.Schema(
       trim: true,
       maxlength: [500, 'Note cannot exceed 500 characters'],
       default: '',
+    },
+    receipt: {
+      type: {
+        fileId: {
+          type: mongoose.Schema.Types.ObjectId,
+          required: true,
+        },
+        filename: {
+          type: String,
+          required: true,
+        },
+        contentType: {
+          type: String,
+          required: true,
+        },
+        size: {
+          type: Number,
+          required: true,
+        },
+      },
+      default: null,
+      _id: false,
+    },
+    disputeStatus: {
+      type: String,
+      enum: DISPUTE_STATUSES,
+      default: 'none',
+    },
+    disputeReason: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Dispute reason cannot exceed 300 characters'],
+      default: '',
+    },
+    disputedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    disputedAt: {
+      type: Date,
+      default: null,
+    },
+    currency: {
+      type: String,
+      enum: SUPPORTED_CURRENCIES,
+      default: 'PKR',
+    },
+    originalAmount: {
+      type: Number,
+      default: null,
+    },
+    exchangeRate: {
+      type: Number,
+      default: 1,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
     },
   },
   {

@@ -16,17 +16,48 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout on 401 responses (except login/register attempts)
+let refreshPromise = null;
+
+// Auto-refresh on 401 responses (or auto-logout if refresh fails)
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
-    const url = error.config?.url || '';
+    const originalRequest = error.config || {};
+    const url = originalRequest.url || '';
     const isAuthAttempt =
-      url.includes('/auth/login') || url.includes('/auth/register');
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/refresh');
 
-    if (status === 401 && !isAuthAttempt) {
+    if (status === 401 && !isAuthAttempt && !originalRequest._retry) {
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (refreshToken) {
+        originalRequest._retry = true;
+        try {
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(`${import.meta.env.VITE_API_URL}/auth/refresh`, {
+                refreshToken,
+              })
+              .finally(() => {
+                refreshPromise = null;
+              });
+          }
+          const refreshRes = await refreshPromise;
+          const { token, refreshToken: nextRefresh } = refreshRes.data.data;
+          localStorage.setItem('token', token);
+          if (nextRefresh) localStorage.setItem('refreshToken', nextRefresh);
+          originalRequest.headers = originalRequest.headers || {};
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          return api(originalRequest);
+        } catch {
+          // Fall through to logout
+        }
+      }
+
       localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       window.dispatchEvent(new Event('auth:unauthorized'));
     }
